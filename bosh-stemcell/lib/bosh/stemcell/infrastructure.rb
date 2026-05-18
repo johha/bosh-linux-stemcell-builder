@@ -115,7 +115,7 @@ module Bosh::Stemcell
         super(
           name: "aws",
           hypervisor: "xen",
-          default_disk_size: 5120,
+          default_disk_size: 16384,
           disk_formats: ["raw"],
           stemcell_formats: ["aws-raw"]
         )

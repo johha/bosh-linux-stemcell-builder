@@ -3,6 +3,27 @@
 This repo contains tools for creating BOSH stemcells. A stemcell is a bootable
 disk image that is used as a template by a BOSH Director to create VMs.
 
+## Fork: NVIDIA GPU Support for AWS
+
+This fork adds NVIDIA driver, CUDA libraries, and nvidia-container-toolkit to
+the AWS Ubuntu Noble stemcell via a new `system_nvidia_gpu` build stage.
+Targeting AWS g4dn instances (Tesla T4). POC.
+
+Built and validated against upstream tag `ubuntu-noble/v1.365` (commit `13e302963`).
+
+Build the Docker image and stemcell using the standard instructions below,
+then run the AWS build with a `-nvidia` suffix:
+
+```bash
+bundle exec rake stemcell:build[aws,xen-hvm,ubuntu,noble,${PWD}/tmp/ubuntu_base_image.tgz,1.365-nvidia]
+```
+
+### Upgrading to a new version
+
+1. Update `NVIDIA_DRIVER_VERSION`, `CUDA_VERSION`, and `CUDA_KEYRING_VERSION` in `stemcell_builder/stages/system_nvidia_gpu/apply.sh`
+2. Update the `cuda-12.9` paths in `stemcell_builder/stages/static_libraries_config/assets/static_libraries_list.txt`
+3. Run the build, let the dpkg spec fail, replace `bosh-stemcell/spec/assets/dpkg-list-ubuntu-aws-nvidia-additions.txt` with the actual package list from the test diff
+
 ## Quick Start: Building a Stemcell Locally
 
 ```bash
@@ -12,17 +33,33 @@ git clone git@github.com:cloudfoundry/bosh-linux-stemcell-builder.git
 cd bosh-linux-stemcell-builder
 git checkout ubuntu-${short_name}
 mkdir -p tmp
+
+META4=$(curl -s https://api.github.com/repos/dpb587/metalink/releases/latest \
+  | jq -r '.assets[] | select(.name | match("meta4-[0-9]+.[0-9]+.[0-9]+-linux-amd64")) | .browser_download_url')
+SYFT=$(curl -s https://api.github.com/repos/anchore/syft/releases/latest \
+  | jq -r '.assets[] | select(.name | endswith("_linux_amd64.tar.gz")) | .browser_download_url')
+YQ=$(curl -s https://api.github.com/repos/mikefarah/yq/releases/latest \
+  | jq -r '.assets[] | select(.name | endswith("linux_amd64")) | .browser_download_url')
+RUBY_INSTALL=$(curl -s https://api.github.com/repos/postmodern/ruby-install/releases/latest \
+  | jq -r '.assets[] | select(.name | endswith("tar.gz")) | .browser_download_url')
+
 docker build \
    --platform linux/amd64 \
-   --build-arg SYFT_VERSION=v1.42.3 \
+   --build-arg BASE_IMAGE=ubuntu:${short_name} \
+   --build-arg META4_CLI_URL="${META4}" \
+   --build-arg SYFT_CLI_URL="${SYFT}" \
+   --build-arg YQ_CLI_URL="${YQ}" \
+   --build-arg RUBY_INSTALL_URL="${RUBY_INSTALL}" \
+   --build-arg RUBY_VERSION=$(cat .ruby-version) \
+   --build-arg GEM_HOME=/usr/local/bundle \
    -t bosh/os-image-stemcell-builder:${short_name} \
    ci/docker/os-image-stemcell-builder/
 docker run \
    --platform linux/amd64 \
    --privileged \
    -v "$(pwd):/opt/bosh" \
+   -v stemcell-work:/mnt/stemcells \
    --workdir /opt/bosh \
-   --user=1000:1000 \
    -it \
    bosh/os-image-stemcell-builder:${short_name}
 
