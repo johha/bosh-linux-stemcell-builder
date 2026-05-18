@@ -148,6 +148,7 @@ module Bosh::Stemcell
       [
         :system_network,
         :system_aws_modules,
+        :system_nvidia_gpu,
         :system_parameters,
         :bosh_clean,
         :bosh_harden,

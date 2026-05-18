@@ -352,16 +352,33 @@ describe "Ubuntu 24.04 stemcell image", stemcell_image: true do
     let(:dpkg_list_vsphere_ubuntu) { File.readlines(spec_asset("dpkg-list-ubuntu-vsphere-additions.txt")).map(&:chop) }
     let(:dpkg_list_azure_ubuntu) { File.readlines(spec_asset("dpkg-list-ubuntu-azure-additions.txt")).map(&:chop) }
     let(:dpkg_list_cloudstack_ubuntu) { File.readlines(spec_asset("dpkg-list-ubuntu-cloudstack-additions.txt")).map(&:chop) }
+    let(:dpkg_list_aws_nvidia_ubuntu) { File.readlines(spec_asset("dpkg-list-ubuntu-aws-nvidia-additions.txt")).map(&:chop) }
 
     describe command(dpkg_list_packages), {
       exclude_on_fips: true,
+      exclude_on_aws: true,
       exclude_on_cloudstack: true,
       exclude_on_google: true,
       exclude_on_vsphere: true,
       exclude_on_azure: true
     } do
-      it "contains only the base set of packages for alicloud, aws, openstack, warden" do
+      it "contains only the base set of packages for alicloud, openstack, warden" do
         expect(subject.stdout.split("\n")).to match_array(dpkg_list_ubuntu.concat(dpkg_list_kernel_ubuntu))
+      end
+    end
+
+    describe command(dpkg_list_packages), {
+      exclude_on_fips: true,
+      exclude_on_alicloud: true,
+      exclude_on_cloudstack: true,
+      exclude_on_google: true,
+      exclude_on_vsphere: true,
+      exclude_on_warden: true,
+      exclude_on_azure: true,
+      exclude_on_openstack: true
+    } do
+      it "contains only the base set of packages plus NVIDIA GPU additions for aws" do
+        expect(subject.stdout.split("\n")).to match_array(dpkg_list_ubuntu.concat(dpkg_list_kernel_ubuntu, dpkg_list_aws_nvidia_ubuntu))
       end
     end
 
